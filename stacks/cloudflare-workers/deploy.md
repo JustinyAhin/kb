@@ -16,10 +16,13 @@ Expected result: the Worker answers on its `workers.dev` URL.
 
 ## Connect Workers Builds
 
-1. Open **Workers & Pages**, select the Worker, and open **Settings → Builds**.
-2. Connect the GitHub repository and select the production branch.
-3. Set the values in the table.
-4. Push a commit and confirm that a build runs and deploys.
+1. Make sure that no person or agent pushes to the production branch until step 5 is done. A push that arrives before the build variables are saved starts a build that fails.
+2. Open **Workers & Pages**, select the Worker, and open **Settings → Builds**.
+3. Connect the GitHub repository and select the production branch. If the Cloudflare GitHub app has no access to the repository, the repository owner must give it.
+4. After the connect, set the values of the table in **Settings → Builds**, not in the connect dialog. Reload the page and check each value.
+5. Add each build variable and each build secret. Reload the page and check that each name is there.
+6. Push a commit and confirm that a build runs and deploys.
+7. Tell each person or agent that deploys by hand: a push now deploys. Stop hand deploys.
 
 | Setting               | Value                                                |
 | --------------------- | ---------------------------------------------------- |
@@ -31,10 +34,45 @@ Expected result: the Worker answers on its `workers.dev` URL.
 | Build variables       | Each `PUBLIC_*` value and each value the build reads |
 
 - Set a build command. Without it, the deploy fails because `.svelte-kit/cloudflare/_worker.js` is missing.
+- On 2026-12-01 the connect dialog dropped a variable that was typed in it, and it set the watch path to `*`. This is the reason for step 4.
+- On the same day, two builds failed because pushes arrived before the variables were saved. This is the reason for step 1.
+- A `package.json` script such as `bun run deploy` is a correct deploy command when it runs `wrangler deploy`.
 - `PUBLIC_*` values go into the bundle at build time. Runtime secrets do not supply them.
 - `wrangler versions upload` does not change production. Use `wrangler deploy`, or promote the version under **Deployments**.
 - For a staging preview, use `bunx wrangler versions upload --env staging --name <worker> --keep-vars`. A preview uses the D1 database that its version's binding names.
 - When one repository deploys more than one Worker, use `bun --no-env-file run build` and a deploy script that deploys the dependent Worker first.
+
+### A build that prerenders from a CMS
+
+The build reads the production CMS. It needs the endpoint as a variable and the token as a build secret, for example `CMS_GRAPHQL_ENDPOINT` and `CMS_GRAPHQL_AUTH_TOKEN`.
+
+- The token then has two homes: the CMS environment and the build secret. When you change it in one, change it in the other.
+- Before the first build, check that the endpoint answers: a request with no token must return 401. Do not test with the token in a command.
+- A CMS deploy must also start a web build. See [Rebuild when CMS content changes](#rebuild-when-cms-content-changes).
+
+### Move a secret into the dashboard
+
+Use the clipboard. The value must not show in the terminal, in a file, or in the input of a browser tool.
+
+1. Read the value from its source straight into the clipboard, in one pipe. On macOS:
+
+   ```sh
+   <command that prints only the value> | pbcopy
+   ```
+
+2. In the dashboard, add the secret, put the cursor in its value field, and paste with the keyboard shortcut. An agent that cannot paste stops here and asks a person to paste.
+3. Save. Then clear the clipboard: `pbcopy < /dev/null`.
+4. Check only that the name of the secret is in the list.
+
+For a secret that the dashboard makes (a deploy hook URL), go the other way: copy it in the dashboard, then use `pbpaste` inside the pipe that sends it to its destination.
+
+### The Builds settings page shows secrets
+
+**Settings → Builds** shows each deploy hook URL in clear text. A hook URL starts a build with no other authentication.
+
+- An agent must not read the text of that section. It reads input values by name.
+- Do not open the settings page of a second project as a reference in an agent session. Write the reference values in the task.
+- If a hook URL showed in an agent session, the owner decides if the hook must be made again.
 
 ## Custom domain
 

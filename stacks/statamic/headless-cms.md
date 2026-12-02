@@ -2,7 +2,10 @@
 
 Use this runbook to add a Statamic CMS that a SvelteKit app reads through GraphQL.
 It was written for Statamic 6, Laravel 13, and PHP 8.5.
-To deploy the CMS, use [Dokploy deploy](../../operations/dokploy-deploy.md) and [Statamic with Infisical on Dokploy](../../operations/statamic-infisical-dokploy.md).
+To deploy the CMS, use [Dokploy deploy](../../operations/dokploy-deploy.md), then one of these:
+
+- [Statamic on Dokploy without Infisical](../../operations/statamic-dokploy-without-infisical.md): the secrets are only in the Dokploy service Environment.
+- [Statamic with Infisical on Dokploy](../../operations/statamic-infisical-dokploy.md): the secrets are in Infisical.
 
 ## Repository layout
 
@@ -78,9 +81,10 @@ For the other model, see [Choose a Statamic persistence model](../../operations/
 ## 6. Make the first production user
 
 Use one address for each site, for example `me+<site>@example.com`. Do not use a personal address.
-Make the user with no known password. Then set the password so that no person or agent sees it.
+A new production CMS has no user. One script makes the user and sets the password, so that no person or agent sees the password.
+The same script sets a new password for a user that exists.
 
-1. After the first deploy, make the password in 1Password. Print only the item ID:
+1. After the first deploy, check that 1Password has no item with this title. Then make the password. Print only the item ID:
 
    ```sh
    op item create --category login --vault <vault> --title "<site> CMS" \
@@ -88,7 +92,15 @@ Make the user with no known password. Then set the password so that no person or
      --format json | jq -r .id
    ```
 
-2. Copy a small PHP script into the PHP container. It boots Laravel, reads the password from stdin, and saves it:
+2. Find the PHP container of this CMS on the server:
+
+   ```sh
+   ssh root@<server-ip> docker ps --format '{{.Names}}' | grep -i '<site>'
+   ```
+
+   If there is no `cms-app` container for the site, or more than one, stop.
+
+3. Copy a small PHP script into the PHP container (`docker cp`). It boots Laravel and reads the password from stdin. It makes the user when the user does not exist. Then it saves the password:
 
    ```php
    <?php
@@ -96,18 +108,39 @@ Make the user with no known password. Then set the password so that no person or
    $app = require __DIR__.'/bootstrap/app.php';
    $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
    $p = rtrim(stream_get_contents(STDIN), "\n");
-   Statamic\Facades\User::findByEmail('me+<site>@example.com')->password($p)->save();
+   if ($p === '') {
+       fwrite(STDERR, "empty password\n");
+       exit(1);
+   }
+   $email = 'me+<site>@example.com';
+   $user = Statamic\Facades\User::findByEmail($email)
+       ?? Statamic\Facades\User::make()->email($email)->data(['name' => '<name>'])->makeSuper();
+   $user->password($p)->save();
+   echo "ok\n";
    ```
 
-3. Send the password over SSH into the container:
+   The script stops on an empty password: when `op read` fails, the pipe is empty.
+   The script prints only `ok` or an error. It never prints the password.
+   `makeSuper()` gives the user all rights. Remove it for a user with a role.
+   Not tested as written on 2026-12-02: this script. A script of the same shape worked on 2026-12-01. Test it on a local CMS first.
+
+4. Send the password over SSH into the container. Use the item ID in the reference, not the title:
 
    ```sh
    op read "op://<vault>/<item-id>/password" \
      | ssh root@<server-ip> docker exec -i <cms-app-container> php /var/www/html/set-password.php
    ```
 
-4. Check it the same way. Use a second script that prints only the result of `Hash::check($p, $user->password())`.
-5. Delete both scripts from the container.
+5. Check it the same way. Use a second script that reads the password from stdin and prints only two values: `Hash::check($p, $user->password())` and `$user->isSuper()`. Expected result: `true` and `true`.
+6. Delete both scripts from the container. Check that they are gone.
+7. List the file names in `users/` in the container (names only). Expected result: one file for the new user.
+8. From outside, check that `https://cms.example.com/cp/auth/login` returns 200. Do not log in from an agent session.
+
+Rules:
+
+- Never put the password in a script, in a command argument, or in a file. Send it only through stdin.
+- Do not print the container environment (`docker inspect`, `env`). It holds the secrets of the service.
+- With `STATAMIC_PRO_ENABLED=true` and no licence key, the control panel shows a licence alert only after login. Decide on the licence before the first login.
 
 A named volume holds `users/`, so a redeploy keeps the user.
 

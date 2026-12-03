@@ -54,7 +54,7 @@ You can also connect a Worker with the `cf` CLI. Checked on 2026-12-03, on three
 
 - The body must have `script_tag` and `previews_base_config`, also when previews are off. Without them, the API returns `[12002] Invalid request body`.
 - Monorepo: set the root directory to `/`, give each app its own build and deploy commands, and set watch paths such as `apps/api/*`, `packages/*` and `bun.lock`. A `*` matches any characters, also `/`.
-- When the lockfile needs a newer Bun than the build image has, pin it in the build command: `npm i -g bun@<version> && bun install && bun run build`.
+- The build image already has Bun (1.4.4 on 2026-12-03, see [Build image](https://developers.cloudflare.com/workers/ci-cd/builds/build-image/)), so a plain `bun install && bun run build` reads a Bun 1.4 lockfile. Never install Bun in the build command. To pin an exact version, set `"packageManager": "bun@<exact version>"` in `package.json` (also in the top-level `package.json` when the root directory is not the top level), or the build variable `BUN_VERSION`.
 - Keep D1 migrations out of the deploy command. Apply them as a separate step.
 
 ### A build that prerenders from a CMS

@@ -38,10 +38,8 @@ with Bun automatically.
 
 ## Code comments
 
-- Add an inline comment only when the code cannot be understood without it.
-  Examples: a non-obvious reason, a trap, or an external constraint.
-- Do not comment what the code already says. Do not repeat names or narrate
-  steps.
+Follow the [comment conventions](code-conventions.md#comments).
+Use the `no-comments` skill for a requested comment review or cleanup.
 
 ## Tests
 

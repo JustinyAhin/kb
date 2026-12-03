@@ -9,7 +9,7 @@ A `Checked: YYYY-MM-DD against <versions>` line under a title gives the date of 
 ## Engineering
 
 - [Engineering workflow](engineering/workflow.md): read this first. Secrets, checks, comments, and tests.
-- [Code conventions](engineering/code-conventions.md): TypeScript style and file names.
+- [Code conventions](engineering/code-conventions.md): comments, TypeScript style, and file names.
 - [Change and pull-request review](engineering/reviewing.md): review a change against its contract.
 - [Documentation ownership](engineering/documentation.md): where a fact goes and how to write it.
 - [Git workflow](engineering/git.md): commit authorization and messages.

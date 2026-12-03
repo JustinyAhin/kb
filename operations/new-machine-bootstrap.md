@@ -4,10 +4,10 @@ Use this runbook after a server or a development box can be reached through
 Tailscale. It installs the daily tools and signs in to the CLIs without a
 browser on the machine.
 
-Written on 2026-11-23 for Debian 13. All names, addresses, and identities below
-are examples. Replace them before use.
+Checked: 2026-11-23 on Debian 13.
 
 For the server setup itself, see [VPS setup with Tailscale SSH](vps-tailscale-setup.md).
+For a short-lived development box, see [instabox development box](instabox-dev-box.md).
 
 ## Prerequisites
 
@@ -118,7 +118,7 @@ the pipe only:
 
 ```bash
 {
-  printf 'export EXAMPLE_API_TOKEN=%q\n' "$(op read 'op://Developer/<item-id>/credential')"
+  printf 'export EXAMPLE_API_TOKEN=%q\n' "$(op read 'op://<vault>/<item-id>/credential')"
 } | ssh admin@<server> 'umask 077; mkdir -p ~/.config/example-cli; cat > ~/.config/example-cli/env'
 ```
 
@@ -133,13 +133,10 @@ variable names only, for example `grep -o '^export [A-Z_]*' ~/.zshrc`.
 
 See [1Password conventions](1password-conventions.md).
 
-## 7. Work folders and skills
+## 7. Work folders and your setup
 
-```bash
-mkdir -p ~/work/projects ~/work/clients
-gh repo clone <owner>/skills ~/work/projects/skills
-cd ~/work/projects/skills && ./install.sh
-```
+Make your work folders, for example `mkdir -p ~/work/projects`.
+Clone your own setup or skills repository and run its installer.
 
 ## 8. Check
 

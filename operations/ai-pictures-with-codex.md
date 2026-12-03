@@ -1,7 +1,7 @@
 # AI pictures with Codex
 
 Use this runbook when an agent makes the pictures of a content site with the Codex CLI.
-It was written from one run with Codex CLI 0.172.0 and its `image_generation` feature.
+Checked: 2026-12-03 against Codex CLI 0.173.0. The run data is from one run with 0.172.0.
 For where the files go, see [Statamic as a headless CMS](../stacks/statamic/headless-cms.md).
 
 ## When AI pictures are acceptable
@@ -17,9 +17,10 @@ A wrong picture is worse than no picture. Each picture must pass the reject rule
 
 ```sh
 codex --version
+codex features list | grep image_generation
 ```
 
-The `image_generation` feature of Codex must be on. Make 3 test pictures first and look at them.
+The `image_generation` feature must show `true`. It is stable and on by default in 0.173.0. Make 3 test pictures first and look at them.
 If Codex makes no picture, or the test pictures are wrong, stop. Do not use a different picture source without a decision.
 
 ## 2. Run Codex

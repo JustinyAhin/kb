@@ -21,7 +21,7 @@ TLS on most setups and needs a published port.
 - The Dokploy API key and the `dokploy_api` function from
   [Dokploy API access](dokploy-deploy.md#dokploy-api-access).
 - A private path to Dokploy, for example Tailscale.
-- A provider firewall. See [Ubuntu VPS setup](vps-tailscale-setup.md#8-add-a-provider-firewall).
+- A provider firewall. See [Provider firewalls](provider-firewalls.md).
 
 ```bash
 DOKPLOY_URL="http://runner-1:3000"
@@ -29,11 +29,8 @@ DOKPLOY_URL="http://runner-1:3000"
 
 ## Find the public ports
 
-List the ports that listen on all addresses:
-
-```bash
-ssh admin@runner-1 "sudo ss -tlnpH | awk '{print \$4}' | grep -E '^(0\.0\.0\.0|\[::\]|\*):' | sort -u"
-```
+To list the ports that listen on all addresses, and for the Docker rules, see
+[Docker and application ports](vps-tailscale-setup.md#docker-and-application-ports).
 
 List the Dokploy databases that publish an external port:
 
@@ -120,7 +117,8 @@ the Compose service again.
 ## Cloudflare Tunnel origins
 
 A tunnel that runs as a host service reaches a database through a published
-port on the host. Publish that port on the loopback address only:
+port on the host. Publish that port on the loopback address only
+(see [Docker and application ports](vps-tailscale-setup.md#docker-and-application-ports)):
 
 ```yaml
 ports:

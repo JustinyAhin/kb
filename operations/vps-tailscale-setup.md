@@ -5,9 +5,7 @@ Debian 13 (trixie). It sets up private administration through Tailscale SSH,
 then blocks public SSH with UFW. Public application ports stay closed unless
 you open them later.
 
-Reviewed against the linked upstream documentation on 2026-10-10. Debian 13,
-netcup, base hardening, and SSH action notes added on 2026-11-23. All names,
-addresses, and identities below are examples. Replace them before use.
+Checked: 2026-11-23 against the linked upstream documentation. The `tailscale set` flags were checked on 2026-12-03 against Tailscale 1.102.
 
 For the tools and logins of a new development machine, see
 [New machine bootstrap](new-machine-bootstrap.md).
@@ -213,8 +211,8 @@ You can change the tags of a device in the admin console (**Machines** →
 device → **Edit ACL tags**). The device keeps its old advertised tags in its
 local preferences. A later `tailscale up` or a new sign-in can restore the old
 tag and its rules. After a tag change in the console, set the same tag on the
-server. `tailscale set` has no `--advertise-tags` flag, so use `tailscale up`
-with all flags that you used before:
+server. `tailscale set` has no `--advertise-tags` flag (checked on Tailscale
+1.102), so use `tailscale up` with all flags that you used before:
 
 ```bash
 sudo tailscale up --hostname=runner-1 --ssh --advertise-tags=tag:new-tag
@@ -343,94 +341,8 @@ Check `systemctl is-active tailscaled` and `sudo ufw status verbose` again.
 
 ## 8. Add a provider firewall
 
-A provider firewall filters traffic before it reaches the server. Docker cannot
-bypass it. Use one on every server that runs Docker. The example uses the
-Hetzner Cloud CLI. Other providers have equivalent controls.
-
-Prerequisites:
-
-- A provider API token with write access, read from a password manager.
-- A working Tailscale SSH connection and the provider console.
-
-Allow only the public services that you need. This example allows HTTPS and
-direct Tailscale connections:
-
-```bash
-export HCLOUD_TOKEN="$(op read "op://<vault>/<item>/<field>")"
-
-cat > fw-rules.json <<'EOF'
-[
-  {"direction": "in", "protocol": "tcp", "port": "80", "source_ips": ["0.0.0.0/0", "::/0"]},
-  {"direction": "in", "protocol": "tcp", "port": "443", "source_ips": ["0.0.0.0/0", "::/0"]},
-  {"direction": "in", "protocol": "udp", "port": "443", "source_ips": ["0.0.0.0/0", "::/0"]},
-  {"direction": "in", "protocol": "udp", "port": "41641", "source_ips": ["0.0.0.0/0", "::/0"]},
-  {"direction": "in", "protocol": "icmp", "source_ips": ["0.0.0.0/0", "::/0"]}
-]
-EOF
-
-hcloud firewall create --name web-only --rules-file fw-rules.json
-hcloud firewall apply-to-resource web-only --type server --server runner-1
-```
-
-Remove the `80` and `443` rules if the server has no public web service.
-Outbound traffic stays open. Tailscale and Cloudflare Tunnel use outbound
-connections, so they continue to work. UDP `41641` lets peers make direct
-Tailscale connections. Without it, Tailscale uses relays, which are slower.
-
-From your client, test each public port that must be closed:
-
-```bash
-nc -z -w 3 203.0.113.10 5432 && echo OPEN || echo closed
-```
-
-Then make a new Tailscale SSH connection. Test each public site.
-
-Traffic from a container to the server's own public address does not leave
-the server. The provider firewall does not block it. Do not use this path as
-an access method. See [Dokploy private services](dokploy-private-services.md).
-
-### netcup firewall
-
-netcup manages its firewall in the Server Control Panel (SCP), under
-**Firewall Policies** and the server's **Firewall** tab. It differs from the
-Hetzner firewall in two ways:
-
-- It is stateful for TCP only. It does not track UDP. It drops the reply to an
-  outbound UDP request unless an incoming rule accepts that reply.
-- The implicit rules at the end are **Accept all**. When a policy with your own
-  incoming rule is attached and saved, the implicit incoming rule changes to
-  **DROP**. The default policies `netcup Mail block` and `netcup Ping allow` do
-  not cause this change.
-
-Create one policy for each rule, then attach the policies to the interface and
-save. The policy form copies a new rule row from the previous row, so set one
-rule for each policy. The server view shows ports as server side, then remote
-side. Check each rule in the policy editor, which shows source and destination
-ports in separate columns.
-
-| Policy rule | Why |
-| --- | --- |
-| INGRESS, UDP, destination port `41641`, ACCEPT | Direct Tailscale connections |
-| INGRESS, UDP, source port `123`, ACCEPT | NTP replies, so the clock stays correct |
-| INGRESS, UDP, source port `53`, ACCEPT | DNS replies for resolvers other than netcup's |
-
-DNS to the netcup resolvers is always allowed. Tailscale MagicDNS forwards to
-them, so the host works without the DNS rule. Add the DNS rule before you
-install Docker, `cloudflared`, or another tool with its own resolver. QUIC and
-HTTP/3 also use UDP: see [Cloudflare Tunnel](cloudflare-tunnel.md).
-
-Keep `netcup Ping allow`. IPv6 needs ICMPv6 for neighbor discovery and path
-MTU. Keep `netcup Mail block` unless you need outbound mail.
-
-UFW on the host is stateful. It still drops unsolicited packets that these
-provider rules accept.
-
-`tailscale netcheck` can show `UDP: false` after this change. The command tests
-from random local ports, which the firewall drops. Check the real path with
-`tailscale ping <server>` from a client: it must show a direct address, not
-`DERP`.
-
-See the [netcup firewall documentation](https://www.netcup.com/en/helpcenter/documentation/server/firewall).
+Add a provider firewall on each server that runs Docker. Docker cannot get past it.
+Follow [Provider firewalls](provider-firewalls.md).
 
 ## 9. Harden the base system
 
@@ -526,10 +438,9 @@ Tailscale SSH identity checks and is not required for this default setup.
 
 ## Recovery
 
-Use the provider console if Tailscale access fails. On netcup, use the SCP
-**Screen** tab. Sign in as `root` with the password from the provider's
-welcome email; keep that password in your password manager. The provider
-firewall can also be changed in SCP without access to the server.
+Use the provider console if Tailscale access fails. For the netcup console
+and for the removal of a provider firewall, see
+[Provider firewalls](provider-firewalls.md#recovery).
 
 To undo the UFW change:
 
@@ -541,12 +452,6 @@ sudo systemctl status tailscaled --no-pager
 This can restore public OpenSSH access if OpenSSH is still running and the
 provider firewall permits it. Fix the cause, then repeat the private access
 and firewall checks before enabling UFW again.
-
-To remove the provider firewall from the server:
-
-```bash
-hcloud firewall remove-from-resource web-only --type server --server runner-1
-```
 
 If a device key expired, use the admin console's temporary key extension or
 reauthenticate through the provider console. Do not run

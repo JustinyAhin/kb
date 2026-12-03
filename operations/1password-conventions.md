@@ -2,7 +2,7 @@
 
 Use these rules for API tokens and other machine credentials in 1Password.
 
-Written on 2026-11-23. All names and identifiers below are examples.
+Checked: 2026-11-23.
 
 ## One item for each token
 
@@ -33,12 +33,17 @@ Give each item these tags:
 
 Filter with `op item list --tags token`.
 
+## Vault
+
+Pick one default vault for your own tokens. Use a separate vault for the items that a server or a service account must read.
+In the examples, `<vault>` is the vault name.
+
 ## References
 
 Use the item ID in `op://` references, not the title:
 
 ```text
-op://Developer/<item-id>/credential
+op://<vault>/<item-id>/credential
 ```
 
 A title that contains `/` breaks the path. An ID also stays the same when you

@@ -1,6 +1,9 @@
-# Cloudflare Workers Logs
+# Cloudflare Workers logs
 
-Use this when debugging production Worker failures that already happened or comparing Worker request volume across historical windows. For live debugging, `wrangler tail` is usually simpler.
+Checked: 2026-12-03 against `cf` 1.0.0-rc.3 (`--help` only for the commands that save a query).
+
+Use this runbook to debug production Worker failures that already happened, or to compare Worker request volume across past time windows.
+For live debugging, `wrangler tail` is simpler.
 
 ## Prerequisites
 
@@ -21,9 +24,8 @@ cf o11y telemetry keys \
   --limit 200
 ```
 
-With `cf` v1.0.0-rc.3, use `cf o11y`. `cf observability` has only `tail` and
-`usage-limit`, so `cf observability telemetry ...` fails with "Unknown commands".
-(History: `cf` v0.6.0 used `cf observability telemetry ...`.)
+Use `cf o11y`. `cf observability` has only `tail` and `usage-limit`, so
+`cf observability telemetry ...` fails with "Unknown commands".
 
 Common fields include:
 
@@ -44,13 +46,14 @@ Errors that the app catches and saves do not show in Workers logs. An example is
 
 ## Time windows
 
-Use UTC and compare equivalent completed windows. Convert RFC 3339 timestamps to the milliseconds expected by Workers Observability with Node:
+Use UTC. Compare complete windows of the same length. Convert RFC 3339 timestamps to milliseconds for Workers Observability:
 
 ```bash
 node -e "console.log(Date.parse('2026-07-15T05:00:00Z'))"
 ```
 
-After every query, verify that `run.timeframe.from` and `run.timeframe.to` match the requested values. Cloudflare can clamp a query at the retention boundary instead of returning an explicit error. Also inspect `sampleInterval`; a value greater than `1` means the result was sampled.
+After each query, check that `run.timeframe.from` and `run.timeframe.to` are the values that you sent. At the retention limit, Cloudflare can cut the window and return no error.
+Also look at `sampleInterval`. A value more than `1` means that the result is sampled.
 
 ## One-off query workflow
 
@@ -79,115 +82,30 @@ cf o11y telemetry query --body '{
 
 Read `events.events[]`. Each event has `timestamp`, `$workers.event.request`, `$workers.event.response.status` and `$metadata`. The response can omit `sampleInterval`. In that case, the response does not show whether Cloudflare sampled the result.
 
-On 2026-11-17, with `cf` v0.6.0, saved-query creation (`cf o11y queries create`) returned HTTP 400 with no reason, while this inline query worked. Use the inline query first.
+Keep the Worker filter even when the route looks unique. Then a broad account query cannot get logs from another Worker with a similar path.
 
-## Historical query workflow
+`events` is best to scan errors. The `invocations` view groups request logs by request ID. Use it when a request has many console or error entries.
 
-For repeated comparisons, create a temporary saved query, pass its `id` to
-`cf o11y telemetry query`, and delete it afterward.
-
-Create the query through `cf` so the CLI handles authentication:
-
-```bash
-cf o11y queries create --body '{
-  "name": "tmp-worker-debug",
-  "description": "temporary query for Worker debugging",
-  "parameters": {
-    "limit": 50,
-    "filterCombination": "and",
-    "filters": [
-      {
-        "key": "$workers.scriptName",
-        "operation": "eq",
-        "type": "string",
-        "value": "<worker-name>"
-      },
-      {
-        "key": "$workers.event.request.path",
-        "operation": "eq",
-        "type": "string",
-        "value": "<request-path>"
-      }
-    ]
-  }
-}'
-```
-
-Copy `id`, then query events or invocations:
-
-```bash
-cf o11y telemetry query \
-  --query-id <query-id> \
-  --view events \
-  --timeframe-from <from-ms> \
-  --timeframe-to <to-ms> \
-  --limit 50
-```
-
-```bash
-cf o11y telemetry query \
-  --query-id <query-id> \
-  --view invocations \
-  --timeframe-from <from-ms> \
-  --timeframe-to <to-ms> \
-  --limit 20
-```
-
-`events` is best for scanning errors. `invocations` groups request logs by request ID and is better when a request has multiple console or error entries.
-
-Keep the Worker filter even when the route appears unique, so a broad account query cannot pull logs from another Worker with a similar path.
+The saved-query workflow (`cf o11y queries create`, then `--query-id`) returned HTTP 400 with no reason on an older `cf`.
+It was not tested again, because it writes to the account. Use the inline query.
 
 ## Compare request volume
 
-Use `calculations` for equivalent-window comparisons:
+Use the inline query with `"view": "calculations"` for the same window length on different dates.
+Not tested: the `calculations` view in an inline `--body`.
 
-```bash
-cf o11y telemetry query \
-  --query-id <query-id> \
-  --view calculations \
-  --timeframe-from <from-ms> \
-  --timeframe-to <to-ms> \
-  --ignore-series
-```
-
-The total count is in `calculations[0].aggregates[0].value`. Run the same saved query with different timeframes for an apples-to-apples comparison.
+The total count is in `calculations[0].aggregates[0].value`. Change only the timeframe between two runs.
 
 For broad activity checks, filter by Worker and request method first:
 
-```js
-filters: [
-  {
-    key: '$workers.scriptName',
-    operation: 'eq',
-    type: 'string',
-    value: '<worker-name>'
-  },
-  {
-    key: '$workers.event.request.method',
-    operation: 'eq',
-    type: 'string',
-    value: 'POST'
-  }
+```json
+[
+  { "key": "$workers.scriptName", "operation": "eq", "type": "string", "value": "<worker-name>" },
+  { "key": "$workers.event.request.method", "operation": "eq", "type": "string", "value": "POST" }
 ]
 ```
 
-A broad POST count corroborates activity but is not automatically a feature-specific count. Add the exact route filter before attributing requests to a feature.
-
-## Cleanup
-
-Always delete the temporary query:
-
-```bash
-cf o11y queries delete <query-id> --force
-```
-
-Verify cleanup:
-
-```bash
-cf o11y queries list
-```
-
-Use a recognizable `tmp-` prefix. For repeated investigations, wrap creation and execution in a script with deletion in a `finally` block so a failed query cannot leave saved queries behind.
+A broad POST count shows activity, but it is not a count for one feature. Add the exact route filter before you give the requests to a feature.
 
 ## Broader traffic incidents
 
@@ -201,7 +119,11 @@ Use at least two layers before concluding that traffic recovered.
 
 ### Zone analytics with GraphQL
 
-Do not use `cf analytics dashboard get`; Cloudflare returns error `1015` because that API has been retired. Query the GraphQL API instead:
+Do not use `cf analytics dashboard get`. Cloudflare returns error `1015`, because that API is retired. Query the GraphQL API instead.
+
+- This script is for macOS only. It reads the `cf` OAuth token from the `cf` config file, because `cf` has no GraphQL command for zone analytics.
+- The token can be expired. Run `cf auth whoami` first.
+- Never print the token or the config file. The script prints only the API response.
 
 ```bash
 node - <<'NODE'

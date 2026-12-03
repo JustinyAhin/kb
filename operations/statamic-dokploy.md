@@ -1,9 +1,12 @@
-# Statamic on Dokploy without Infisical
+# Statamic on Dokploy
 
-Use this runbook when a containerized Statamic CMS runs on Dokploy and its secrets are only in the Dokploy service Environment.
+Checked: 2026-12-03. The Dokploy API bodies in part 4 are not tested (see the note there).
+
+Use this runbook to deploy a Statamic CMS container to Dokploy.
+In the default model, the secrets are only in the Dokploy service Environment.
 No secret manager is in the path: not Infisical, and no password manager item for the app secrets.
-For the same CMS with Infisical, use [Statamic with Infisical on Dokploy](statamic-infisical-dokploy.md).
-For Dokploy itself, use [Deploy an app to Dokploy](dokploy-deploy.md). For the CMS, use [Statamic as a headless CMS](../stacks/statamic/headless-cms.md).
+For secrets in Infisical, use this runbook with the [Infisical variant](statamic-infisical-dokploy.md).
+For Dokploy itself, use [Deploy an app to Dokploy](dokploy-deploy.md). For the CMS and its image, use [Statamic as a headless CMS](../stacks/statamic/headless-cms.md).
 
 ## When to use it
 
@@ -16,156 +19,21 @@ For Dokploy itself, use [Deploy an app to Dokploy](dokploy-deploy.md). For the C
 Dokploy writes the service Environment to a `.env` file beside the Compose file on the server.
 The secrets are as safe as the Dokploy installation and its backups.
 
-## 1. Container files
+## 1. Build the image
 
-Keep these files in the CMS folder, for example `example-cms/`:
+The [headless CMS runbook, part 4](../stacks/statamic/headless-cms.md#4-container-image) owns the image: the `Dockerfile`, `compose.yaml`, `Caddyfile`, `docker/start.sh`, and the PHP-FPM settings.
+For this model, two rules matter most:
 
-| File                  | Job                                                                                   |
-| --------------------- | ------------------------------------------------------------------------------------- |
-| `Dockerfile`          | Three stages: `frontend`, `app` (PHP-FPM), `web` (Caddy). See the headless CMS runbook |
-| `compose.yaml`        | Services `cms-app`, `cms-web` and `web-deploy-hook`                                   |
-| `Caddyfile`           | Serves `public/`, sends PHP to `cms-app:9000`, sets the headers                       |
-| `docker/start.sh`     | Entrypoint of `cms-app`. Stops when a secret is missing                               |
-| `docker/php-fpm.conf` | `clear_env = no`, so that PHP sees the container environment                          |
-| `.dockerignore`       | Excludes `.env*`, `vendor`, `node_modules`, `storage` caches and `public/build`       |
-
-### `docker/start.sh`
-
-The script stops when `APP_KEY` is empty. It also stops when GraphQL is on and the token is empty.
-Without this, a deploy with a missed Environment save starts a CMS with a public GraphQL API.
-
-```sh
-#!/bin/sh
-set -eu
-
-: "${APP_KEY:?APP_KEY must be set}"
-if [ "${STATAMIC_GRAPHQL_ENABLED:-false}" = "true" ] && [ -z "${STATAMIC_GRAPHQL_AUTH_TOKEN:-}" ]; then
-    echo "STATAMIC_GRAPHQL_AUTH_TOKEN must be set when GraphQL is on." >&2
-    exit 1
-fi
-
-mkdir -p storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs
-
-php artisan optimize:clear
-php artisan storage:link --force
-php please stache:refresh
-
-exec "$@"
-```
-
-### `compose.yaml`
-
-Dokploy writes the service Environment to `.env` beside this file. Compose reads that file for the `${...}` values.
-Each name that the app reads must be in `cms-app.environment`. A value that is only in the Dokploy Environment does not reach the app.
-
-```yaml
-services:
-  cms-app:
-    build:
-      context: .
-      target: app
-    restart: unless-stopped
-    environment:
-      APP_NAME: ${APP_NAME:-Example CMS}
-      APP_ENV: ${APP_ENV:-production}
-      APP_KEY: ${APP_KEY}
-      APP_DEBUG: ${APP_DEBUG:-false}
-      APP_URL: ${APP_URL}
-      LOG_CHANNEL: ${LOG_CHANNEL:-stderr}
-      LOG_LEVEL: ${LOG_LEVEL:-warning}
-      DB_CONNECTION: ${DB_CONNECTION:-sqlite}
-      SESSION_DRIVER: ${SESSION_DRIVER:-file}
-      CACHE_STORE: ${CACHE_STORE:-file}
-      QUEUE_CONNECTION: ${QUEUE_CONNECTION:-sync}
-      FILESYSTEM_DISK: ${FILESYSTEM_DISK:-local}
-      STATAMIC_PRO_ENABLED: ${STATAMIC_PRO_ENABLED:-false}
-      STATAMIC_LICENSE_KEY: ${STATAMIC_LICENSE_KEY:-}
-      STATAMIC_STACHE_WATCHER: ${STATAMIC_STACHE_WATCHER:-false}
-      STATAMIC_GRAPHQL_ENABLED: ${STATAMIC_GRAPHQL_ENABLED:-false}
-      STATAMIC_GRAPHQL_AUTH_TOKEN: ${STATAMIC_GRAPHQL_AUTH_TOKEN:-}
-      STATAMIC_API_ENABLED: ${STATAMIC_API_ENABLED:-false}
-      STATAMIC_GIT_ENABLED: ${STATAMIC_GIT_ENABLED:-false}
-      DEBUGBAR_ENABLED: ${DEBUGBAR_ENABLED:-false}
-    # Git owns content/ and public/assets/, so they have no volume: a volume would hide the content of a new image.
-    volumes:
-      - storage:/var/www/html/storage
-      - users:/var/www/html/users
-    networks:
-      - internal
-
-  cms-web:
-    build:
-      context: .
-      target: web
-    restart: unless-stopped
-    depends_on:
-      - cms-app
-    volumes:
-      - storage:/var/www/html/storage:ro
-    healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/up"]
-      interval: 10s
-      timeout: 5s
-      retries: 12
-      start_period: 20s
-    networks:
-      - internal
-      - dokploy-network
-
-volumes:
-  storage:
-  users:
-
-networks:
-  internal:
-  dokploy-network:
-    external: true
-```
-
-The `web-deploy-hook` service is in step 7.
-
-### `Caddyfile`
-
-Only the web app must appear in search. The pictures in `/assets/` show on the web app, so they have no `noindex` header.
-
-```caddyfile
-:80 {
-	root * /var/www/html/public
-	encode zstd gzip
-
-	@notAssets not path /assets/*
-	header @notAssets X-Robots-Tag "noindex, nofollow"
-
-	@static path /build/* /vendor/* /assets/*
-	header @static Cache-Control "public, max-age=31536000, immutable"
-
-	php_fastcgi cms-app:9000 {
-		root /var/www/html/public
-		trusted_proxies private_ranges
-	}
-
-	file_server
-}
-```
-
-### Build test
+- Each name that the app reads must be in `cms-app.environment` in `compose.yaml`. A value that is only in the Dokploy Environment does not reach the app.
+- `docker/start.sh` stops when `APP_KEY` is empty, or when GraphQL is on and its token is empty. Then a missed Environment save cannot start a CMS with a public GraphQL API.
 
 Build the image locally with Docker and start it one time with test values, if the machine has Docker.
 If the machine cannot run Docker, the first Dokploy deploy is the build test. Read its log through `grep` or `jq`, not raw.
 
-## 2. Read the API key without printing it
+## 2. Get API access
 
-Store the Dokploy API key in a password manager. Send it to `curl` as a header from stdin. Do not put it on the command line or in a shell variable that a tool can print.
-
-```sh
-op read "op://<vault>/<item-id>/credential" | sed 's/^/x-api-key: /' \
-  | curl -fsS -H @- "https://dokploy.example.com/api/compose.one?composeId=<compose-id>" \
-  | jq '{name, composeStatus}'
-```
-
-- Look at the field labels of the item first, not at the values. The field name can be different from `credential`.
-- Use the item ID in the reference, not the title.
-- Dokploy API responses hold the whole service Environment, some values also in base64. Never print a raw response. Filter each response with `jq` to named fields.
+Use the procedure in [Dokploy API access](dokploy-deploy.md#dokploy-api-access).
+Dokploy API responses hold the whole service Environment, some values also in base64. Filter each response with `jq` to named fields.
 
 ## 3. Make the project and the Compose service
 
@@ -225,7 +93,8 @@ In the run of 2026-12-01, the first save used `compose.saveEnvironment`, and a l
 
 Not tested as written on 2026-12-02: the Dokploy API bodies in this runbook. They were not sent. They come from worker reports.
 
-Pattern. The shell form is tested (the header comes from stdin, the body from `jq`, the values from the environment). It was not run against Dokploy, so check the call and its body in the OpenAPI document first:
+Pattern. The shell form is tested (the header comes from stdin, the body from `jq`, the values from the environment). It was not run against Dokploy, so check the call and its body in the OpenAPI document first.
+The Dokploy CLI has `dokploy compose save-environment`, but its `--env` flag puts the secrets in the process arguments. Do not use it for secrets.
 
 ```sh
 op read "op://<vault>/<item-id>/credential" | sed 's/^/x-api-key: /' \
@@ -260,7 +129,7 @@ op read "op://<vault>/<item-id>/credential" | sed 's/^/x-api-key: /' \
 
 1. Make an A record for the CMS host to the server IP, proxied by Cloudflare: `cms.example.com A <server-ip>`. Do not make a CNAME to the server hostname.
    When a second CMS on the same server is the reference, read its record first. If its type, target or proxy setting is different from what you expect, stop.
-2. Attach the host to the Caddy service with `POST /api/domain.create` (see [Dokploy API](dokploy-deploy.md#dokploy-api)): service `cms-web`, port `80`, HTTPS, `letsencrypt`.
+2. Attach the host to the Caddy service with `POST /api/domain.create` (see [Add a Compose domain](dokploy-deploy.md#add-a-compose-domain)): service `cms-web`, port `80`, HTTPS, `letsencrypt`.
 3. Deploy.
 
 On a zone with the SSL mode "Full (strict)", the new host returns Cloudflare error 526 until Traefik has its Let's Encrypt certificate.
@@ -284,11 +153,16 @@ Then:
 
 ## 7. Start a web build after each CMS deploy
 
-A frontend that prerenders from the CMS must rebuild after each CMS deploy.
-Add the one-shot `web-deploy-hook` service from [Start a prerendered frontend build after each CMS deploy](statamic-infisical-dokploy.md#start-a-prerendered-frontend-build-after-each-cms-deploy) to `compose.yaml`.
-This variant takes the CMS address from `APP_URL`, so the file has no host name in it:
+This is the one procedure for the CMS deploy hook. Other kb docs link here.
+
+A frontend that prerenders from the CMS reads it during the build.
+When one push redeploys both, the frontend build can run while the CMS restarts.
+The build then fails with HTTP 404 or 502, or it reads old content.
+Add a one-shot `web-deploy-hook` service to `compose.yaml`. It starts the frontend build after the CMS is ready.
+It takes the CMS address from `CMS_PUBLIC_URL` or `APP_URL`, so the file has no host name in it:
 
 ```yaml
+  # The frontend prerenders from this CMS. A build during a CMS deploy fails or reads old content.
   web-deploy-hook:
     image: curlimages/curl:8.17.0
     restart: "no"
@@ -315,16 +189,23 @@ This variant takes the CMS address from `APP_URL`, so the file has no host name 
       - internal
 ```
 
+With the Infisical variant, `APP_URL` is in Infisical, not in `.env`. Set `CMS_PUBLIC_URL` in the Dokploy Environment.
+
 The hook URL starts a build with no other authentication. Treat it as a secret:
 
-1. Make the deploy hook in the Cloudflare dashboard (**Settings → Builds → Deploy Hooks**). Copy its URL to the clipboard in the dashboard.
-2. Send it to Dokploy from the clipboard, inside the pipe of the API call (`pbpaste` on macOS). Read the current Environment and send it back with the line `CF_DEPLOY_HOOK_URL=<value>` added, all inside one command.
-3. Clear the clipboard: `pbcopy < /dev/null`.
-4. Check only that the name `CF_DEPLOY_HOOK_URL` is in the Environment.
-5. Deploy the CMS. Confirm in Cloudflare that a web build started.
+1. In Cloudflare, open the Worker, then **Settings → Builds → Deploy Hooks → Add**. Give it a name such as `cms-deploy`, and select the production branch.
+2. Copy its URL to the clipboard in the dashboard.
+3. Send it to Dokploy from the clipboard, inside the pipe of the API call (`pbpaste` on macOS). Read the current Environment and send it back with the line `CF_DEPLOY_HOOK_URL=<value>` added, all inside one command.
+4. Clear the clipboard: `pbcopy < /dev/null`.
+5. Check only that the name `CF_DEPLOY_HOOK_URL` is in the Environment.
+6. Deploy the CMS. In the `web-deploy-hook` container log, confirm that the build started.
+7. In Cloudflare, confirm that **Last triggered** changed and a new build ran.
 
-An empty `CF_DEPLOY_HOOK_URL` skips the build, so the service is safe before the hook exists.
-The Builds settings page shows the hook URL in clear text. An agent must not read the text of that section.
+- The Builds settings page shows the hook URL in clear text. An agent must not read the text of that section. See [The Builds settings page shows secrets](../stacks/cloudflare-workers/deploy.md#the-builds-settings-page-shows-secrets).
+- An empty `CF_DEPLOY_HOOK_URL` skips the build, so the service is safe before the hook exists.
+- Keep **Autodeploy** on in Dokploy. Each push then redeploys the CMS and starts the hook build.
+- The check uses the public URL, so it also checks the proxy route.
+- A frontend build from the push can still fail. The hook build then publishes the current content.
 
 ## Troubleshooting
 

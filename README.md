@@ -48,8 +48,8 @@ Short runbooks and notes for everyday engineering work.
 - [PostHog MCP](operations/posthog-mcp.md)
 - [PostHog setup in a SvelteKit app](stacks/sveltekit/posthog.md)
 - [Google Search Console](operations/search-console.md)
-- [Statamic with Infisical on Dokploy](operations/statamic-infisical-dokploy.md)
-- [Statamic on Dokploy without Infisical](operations/statamic-dokploy-without-infisical.md)
+- [Statamic on Dokploy: Infisical variant](operations/statamic-infisical-dokploy.md)
+- [Statamic on Dokploy](operations/statamic-dokploy.md)
 - [AI pictures with Codex](operations/ai-pictures-with-codex.md)
 - [Unattended agent runs](operations/unattended-agent-runs.md)
 

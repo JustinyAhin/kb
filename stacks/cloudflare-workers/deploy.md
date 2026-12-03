@@ -116,7 +116,7 @@ Old code that runs against a new schema fails.
 ## Rebuild when CMS content changes
 
 A prerendered site reads the CMS at build time. To rebuild after each CMS deploy, use a deploy hook.
-See [Start a prerendered frontend build after each CMS deploy](../../operations/statamic-infisical-dokploy.md#start-a-prerendered-frontend-build-after-each-cms-deploy).
+See [Start a web build after each CMS deploy](../../operations/statamic-dokploy.md#7-start-a-web-build-after-each-cms-deploy).
 Cloudflare merges hook calls that arrive before the last build starts.
 
 To find a missed build, read `GET /accounts/<account-id>/builds/workers/<worker-tag>/builds`.

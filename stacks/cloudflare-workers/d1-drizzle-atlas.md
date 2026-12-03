@@ -31,7 +31,7 @@ application. Confirm the repository’s database and migration tooling first.
 
 ## Atlas migration workflow
 
-Several projects use Atlas to generate migration SQL from the Drizzle schema
+Several projects use [Atlas](https://atlasgo.io) (by Ariga, a schema migration tool) to generate migration SQL from the Drizzle schema
 and Wrangler to apply migrations to D1:
 
 1. Edit the schema.

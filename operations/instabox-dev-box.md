@@ -3,8 +3,8 @@
 Notes for an instabox.sh machine used as a remote development box through
 Tailscale.
 
-Written on 2026-11-23 against the instabox documentation
-(`https://instabox.sh/llms.txt`). All names below are examples.
+Checked: 2026-11-23 against the instabox documentation
+(`https://instabox.sh/llms.txt`).
 
 ## What the machine is
 

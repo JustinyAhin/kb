@@ -204,3 +204,5 @@ bun run preview
 ```
 
 Expected result: every command passes and `http://localhost:4173` serves the built Worker.
+
+After the first deploy of a public site, add it to [Google Search Console](../../operations/search-console.md).

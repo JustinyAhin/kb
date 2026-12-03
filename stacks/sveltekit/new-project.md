@@ -1,7 +1,7 @@
 # New SvelteKit project on Cloudflare Workers
 
 Use this runbook to start a SvelteKit app that deploys to Cloudflare Workers with Bun.
-It was written for SvelteKit 3, Svelte 5, and Wrangler 4.
+Checked: 2026-12-03 against SvelteKit 3.4, `@sveltejs/adapter-cloudflare` 9, Svelte 5, Wrangler 4, and Bun 1.3.
 To deploy the app, use [Workers deploy](../cloudflare-workers/deploy.md).
 
 ## 1. Scaffold the app
@@ -20,11 +20,11 @@ The SvelteKit 3 rules below do not apply to SvelteKit 2.
 ## 2. Replace `wrangler.jsonc` with `wrangler.toml`
 
 `sv` writes `wrangler.jsonc`. Delete it and write `wrangler.toml`. TOML is the preferred format.
-Turn on logs and traces at the start:
+Set `compatibility_date` to the date of the day. Turn on logs and traces at the start:
 
 ```toml
 name = "example-app"
-compatibility_date = "2026-09-15"
+compatibility_date = "<today>"
 compatibility_flags = ["nodejs_als"]
 main = ".svelte-kit/cloudflare/_worker.js"
 workers_dev = true
@@ -84,25 +84,23 @@ Use these `package.json` scripts:
 - `wrangler types --check` also reads `.svelte-kit/cloudflare/_worker.js`. After a build, run `bun run gen` before `bun run check`. Otherwise the check reports changed types.
 - Commit `worker-configuration.d.ts` or ignore it. Keep one choice per repository. Never edit it by hand.
 
-Add the generated file to `tsconfig.json` and type `App.Platform` in `src/app.d.ts`:
+Add the generated file to `tsconfig.json`.
 
-```ts
-interface Platform {
-  env: Env;
-  ctx: ExecutionContext;
-  caches: CacheStorage;
-  cf?: IncomingRequestCfProperties;
-}
-```
+On SvelteKit 3, the Cloudflare adapter does not set `event.platform`.
+Import `env` and `waitUntil` from `cloudflare:workers`. In dev, the adapter supplies this module.
+On SvelteKit 2, type `App.Platform` in `src/app.d.ts` with `env: Env` and `ctx: ExecutionContext`.
 
 ## 4. Stop automatic `.env` loading
 
 Load environment values only on purpose.
 Then local secrets do not go into the browser bundle or into a different tool.
 
-- In `bunfig.toml`, set `[run] env = false`. Bun then does not load `.env` into each script.
+- In `bunfig.toml`, put `env = false` at the top level, not under `[run]`. Bun then does not load `.env` into each script. Under `[run]`, Bun 1.3 still loads `.env`.
 - In `vite.config.ts`, set `envDir: false`. Vite then does not read `.env` files.
 - Run scripts that need `.env` with an explicit flag, for example `bun --env-file=.env scripts/x.ts`.
+
+To check the Bun setting, put `CHECK_ENV=loaded` in `.env`. Then run `bun -e 'console.log(process.env.CHECK_ENV)'`.
+Expected result: `undefined`.
 
 ## 5. Declare environment variables in `src/env.ts` (SvelteKit 3)
 
@@ -126,7 +124,7 @@ export { variables };
 - Validation runs at startup. A malformed value stops the Worker.
 - Make a value `v.optional` when the deployed Worker does not need it. Prerender-only CMS values are an example.
 - Keep local secrets in `.env`, not `.dev.vars`. Wrangler falls back to `.env`.
-- Read D1 and other bindings from `event.platform.env` or `cloudflare:workers`, not from `src/env.ts`.
+- Read D1 and other bindings from `cloudflare:workers`, not from `src/env.ts`.
 
 Other SvelteKit 3 changes:
 

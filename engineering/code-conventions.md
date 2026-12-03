@@ -34,8 +34,8 @@ export { sendEmail, type SendEmailOptions };
 
 - Use kebab-case for component and utility filenames.
 - Put reusable UI in the project’s shared component directory, commonly
-  `src/lib/components/`, and import it through the project alias such as
-  `$lib/components/...`.
+  `src/lib/components/`. Import it through the project alias: `$lib/components/...`
+  on SvelteKit 2, `#lib/components/...` with a file extension on SvelteKit 3.
 - If the project uses shadcn-svelte, follow its composition API and existing
   local component style. Do not introduce a second component system casually.
 - If the project uses Lucide, import icons from `@lucide/svelte`.

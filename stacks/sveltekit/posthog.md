@@ -4,8 +4,8 @@ Use this runbook to add PostHog product analytics to a SvelteKit app on Cloudfla
 It covers the browser SDK, the ingestion proxy, custom events, error reports, and privacy filters.
 To query the data after setup, use [PostHog MCP](../../operations/posthog-mcp.md).
 
-It was written for SvelteKit 2 and 3, Svelte 5, and `posthog-js` 1.x.
-All names below are placeholders.
+Checked: 2026-12-03 against SvelteKit 3.4, `@sveltejs/adapter-cloudflare` 9, Svelte 5, and `posthog-js` 1.x.
+The code is for SvelteKit 3. For SvelteKit 2, see [SvelteKit 2 imports](#sveltekit-2-imports).
 
 ## Prerequisites
 
@@ -32,13 +32,37 @@ Expected result: `https://<proxy-host>/flags/?v=2` returns HTTP 200.
 | `PUBLIC_POSTHOG_KEY`  | `<posthog-project-key>` |
 | `PUBLIC_POSTHOG_HOST` | `https://<proxy-host>`  |
 
-- Read them through `$env/static/public`. The build puts them into the browser bundle.
+- Declare them in `src/env.ts` with `public: true` and `static: true`. The build then puts them into the browser bundle.
 - Put both in the build variables, not only in the Worker runtime variables. See [Workers deploy](../cloudflare-workers/deploy.md).
 - A change to a value needs a rebuild and a deploy.
 - Add both names to `.env.example` with empty values.
 - Use one name for the key. A different name in the build settings disables PostHog with no error.
 
 Load values with [Varlock and 1Password](environment-variables-with-varlock-and-1password.md) or [Infisical](../../operations/environment-variables-with-infisical.md#cloudflare-workers-and-hosted-builds).
+
+Add them to `src/env.ts`:
+
+```ts
+import { defineEnvVars } from "@sveltejs/kit/env";
+import * as v from "valibot";
+
+const variables = defineEnvVars({
+  PUBLIC_POSTHOG_KEY: {
+    description: "PostHog project key",
+    public: true,
+    static: true,
+    schema: v.optional(v.string()),
+  },
+  PUBLIC_POSTHOG_HOST: {
+    description: "PostHog ingestion proxy URL",
+    public: true,
+    static: true,
+    schema: v.optional(v.string()),
+  },
+});
+
+export { variables };
+```
 
 ## 3. Install the SDK
 
@@ -53,9 +77,9 @@ Keep all PostHog calls in `src/lib/client/analytics/index.ts`. Other code import
 ```ts
 import posthog from "posthog-js";
 
-import { browser, dev } from "$app/environment";
+import { browser, dev } from "$app/env";
 
-import { normalizeEventUrls } from "./normalize-event-urls";
+import { normalizeEventUrls } from "./normalize-event-urls.ts";
 
 let initialized = false;
 
@@ -112,16 +136,16 @@ Configuration rules:
 
 ## 5. Start the SDK and report errors
 
-Start the SDK in `src/hooks.client.ts`. This file runs only in the browser. The `init` hook needs SvelteKit 2.10 or later.
+Start the SDK in `src/hooks.client.ts`. This file runs only in the browser.
 
 ```ts
-import type { ClientInit, HandleClientError } from "@sveltejs/kit";
-import { PUBLIC_POSTHOG_HOST, PUBLIC_POSTHOG_KEY } from "$env/static/public";
+import type { ClientInit, HandleClientError } from "@sveltejs/kit/hooks";
+import { PUBLIC_POSTHOG_HOST, PUBLIC_POSTHOG_KEY } from "$app/env/public";
 
-import { captureException, initPostHog } from "$lib/client/analytics";
+import { captureException, initPostHog } from "#lib/client/analytics/index.ts";
 
 export const init: ClientInit = () => {
-  if (PUBLIC_POSTHOG_KEY)
+  if (PUBLIC_POSTHOG_KEY && PUBLIC_POSTHOG_HOST)
     initPostHog({ apiKey: PUBLIC_POSTHOG_KEY, apiHost: PUBLIC_POSTHOG_HOST });
 };
 
@@ -132,7 +156,7 @@ export const handleError: HandleClientError = ({ error, status, message }) => {
 };
 ```
 
-`$env/static/public` fails the build when a name is not declared. Keep both names in `.env.example` and the build variables.
+Keep both names in `src/env.ts`, `.env.example`, and the build variables.
 
 ## 6. Remove private data from URLs
 
@@ -238,8 +262,9 @@ Record each custom event, its emission point, and its meaning in the app's KB. [
 The steps above send events only from the browser. Use `posthog-node` only when an event must come from the server, for example a payment webhook.
 
 - Make one client per request with `flushAt: 1` and `flushInterval: 0`.
-- Pass the shutdown promise to `event.platform.context.waitUntil()`. A Worker can stop before a flush that is not awaited.
-- Read the key from `event.platform.env`. See [Cloudflare Workers conventions](../cloudflare-workers/conventions.md).
+- Pass the shutdown promise to `waitUntil` from `cloudflare:workers`. A Worker can stop before a flush that is not awaited.
+- Read the key from `$app/env/private`. See [Cloudflare Workers conventions](../cloudflare-workers/conventions.md).
+- On SvelteKit 3, the Cloudflare adapter does not set `event.platform`. Use `cloudflare:workers` for `env` and `waitUntil`.
 
 ## 9. Update the privacy page
 
@@ -262,3 +287,16 @@ If no request goes to `<proxy-host>`:
 
 - Look for `PUBLIC_POSTHOG_KEY` in the deployed bundle. If it is absent, add it to the build variables and rebuild.
 - Check the browser extensions. Ad blockers can block the proxy host too.
+
+## SvelteKit 2 imports
+
+| SvelteKit 3                                | SvelteKit 2                                 |
+| ------------------------------------------ | ------------------------------------------- |
+| `$app/env`                                 | `$app/environment`                          |
+| `$app/env/public` and `src/env.ts`         | `$env/static/public`                        |
+| `@sveltejs/kit/hooks` (hook types)         | `@sveltejs/kit`                             |
+| `#lib/client/analytics/index.ts`           | `$lib/client/analytics`                     |
+| `waitUntil` from `cloudflare:workers`      | `event.platform.ctx.waitUntil()`            |
+
+On SvelteKit 2, the client `init` hook needs version 2.10 or later.
+`$env/static/public` fails the build when a name is not declared.

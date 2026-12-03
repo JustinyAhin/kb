@@ -7,14 +7,11 @@ Cloudflare Workers.
 
 - Use `@sveltejs/adapter-cloudflare` and Wrangler for Worker preview, types,
   and deployment when the project targets Workers.
-- Treat the Worker runtime as the source of truth for production bindings and
-  secrets. Access request-scoped bindings through `event.platform.env` or the
-  project’s explicitly configured SvelteKit environment wrapper.
-- Do not assume Node-only globals, filesystem access, long-lived process state,
-  or module-level mutable singletons are available in a Worker.
-- Do not use `$env/static/private` or `$env/dynamic/private` for runtime Worker
-  bindings when the project’s adapter exposes them through `event.platform.env`.
-  Follow an existing explicit environment wrapper if the project has one.
+- The Worker runtime is the source of truth for production bindings and secrets.
+- SvelteKit 3: the adapter does not set `event.platform`. Import `env` and `waitUntil` from `cloudflare:workers`. Declare plain variables in `src/env.ts`. See [New SvelteKit project](../sveltekit/new-project.md#5-declare-environment-variables-in-srcenvts-sveltekit-3).
+- SvelteKit 2: read bindings from `event.platform.env`. Do not use `$env/static/private` or `$env/dynamic/private` for bindings.
+- Follow an existing explicit environment wrapper if the project has one.
+- Do not assume that Node-only globals, file system access, long-lived process state, or module-level mutable singletons are available in a Worker.
 - Declare D1, KV, R2, Hyperdrive, and other bindings in `wrangler.toml`.
 - After changing bindings, run the repository’s type-generation command,
   commonly `bun gen` / `wrangler types`.

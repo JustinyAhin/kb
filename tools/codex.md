@@ -1,4 +1,6 @@
-# Codex Subagents and Model Routing
+# Codex subagents and model routing
+
+Checked: 2026-12-03 against Codex CLI 0.173.0. The model IDs change often. Use the IDs that the Codex model picker shows.
 
 This runbook describes a practical Codex setup for routing work to specialized
 subagents with different models and reasoning levels.
@@ -157,10 +159,7 @@ reads the repository, runs commands, edits files, and delegates work.
 
 ## Practical defaults
 
-- Use `gpt-5.6-sol` with `high` reasoning for architecture and final review.
-- Use `gpt-5.6-luna` with `low` reasoning for cheap first-pass scouting.
-- Use `gpt-5.6-terra` with `medium` reasoning for everyday implementation.
-- Use Terra for exploration that requires code-flow understanding or synthesis.
+- Use the models and reasoning levels in the [recommended layout](#recommended-layout).
 - Lower Terra to `low` for straightforward work where speed matters.
 - Prefer a plan before changes that touch several files.
 - Keep the main thread clean by returning summaries rather than raw exploration

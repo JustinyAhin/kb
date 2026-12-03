@@ -27,10 +27,10 @@ system cleanup may eventually remove temporary directories.
 Use predictable names that keep raw and annotated files paired:
 
 ```text
-demo-hero-raw.png
-demo-hero-overlay.svg
-demo-hero-overlay.png
-annotated-demo-hero.png
+example-hero-raw.png
+example-hero-overlay.svg
+example-hero-overlay.png
+annotated-example-hero.png
 flow-raw.webm
 annotated-flow.mp4
 ```
@@ -49,27 +49,27 @@ only when useful for comparison; otherwise share the final `annotated-*` file.
 
 ## Capture the untouched source
 
-Use the browser-control surface available in the current environment. Prefer
-the in-app Browser when its skill is available; otherwise use Agent Browser or
-another supported browser automation tool. Always capture the real rendered
-page rather than recreating it.
+Use the browser automation tool of the environment, for example Agent Browser.
+Always capture the real rendered page. Do not recreate it.
 
 Do not resize the browser only to make a screenshot look nicer. Preserve the
 current viewport unless the deliverable specifies dimensions or the task is
 testing a responsive breakpoint. When temporarily overriding a viewport, reset
 it after capture.
 
-For Agent Browser CLI, a recording flow looks like this:
+For Agent Browser CLI, use your own session for each task, never the default or a shared one.
+Close it when the task is done, also after a failure. A recording flow looks like this:
 
 ```sh
-agent-browser --session product-demo set viewport 1440 1000
-agent-browser --session product-demo record start "$demo_tmp_dir/flow-raw.webm"
-agent-browser --session product-demo open http://app.localhost/example
-agent-browser --session product-demo wait 800
+S="$(agent-browser session id --scope worktree --prefix task)"
+agent-browser --session "$S" set viewport 1440 1000
+agent-browser --session "$S" record start "$demo_tmp_dir/flow-raw.webm"
+agent-browser --session "$S" open http://app.localhost/example
+agent-browser --session "$S" wait 800
 # Fill and click the actual flow here.
-agent-browser --session product-demo wait 1200
-agent-browser --session product-demo record stop
-agent-browser --session product-demo close
+agent-browser --session "$S" wait 1200
+agent-browser --session "$S" record stop
+agent-browser --session "$S" close
 ```
 
 Use an explicit viewport only when `1440×1000` is part of the intended output.
@@ -79,7 +79,7 @@ Do not assume the screenshot API's byte format from the filename you intended
 to use. Check every raw capture immediately:
 
 ```sh
-file "$demo_tmp_dir/demo-hero-raw.png"
+file "$demo_tmp_dir/example-hero-raw.png"
 ```
 
 The reported format must match the extension. If the browser returned JPEG
@@ -96,7 +96,7 @@ First inspect the raw screenshot dimensions and FFmpeg capabilities:
 ffprobe -v error -select_streams v:0 \
   -show_entries stream=width,height \
   -of csv=s=x:p=0 \
-  "$demo_tmp_dir/demo-hero-raw.png"
+  "$demo_tmp_dir/example-hero-raw.png"
 
 ffmpeg -hide_banner -filters | rg 'drawtext|overlay'
 ```
@@ -115,7 +115,7 @@ in a transparent SVG with the exact source dimensions:
     font-family="Arial, sans-serif" font-size="23" font-weight="700"
     fill="#fffaf0">1</text>
   <text x="160" y="340" font-family="Arial, sans-serif"
-    font-size="21" font-weight="700" fill="#fffaf0">Example label</text>
+    font-size="21" font-weight="700" fill="#fffaf0">New filter</text>
 </svg>
 ```
 
@@ -129,15 +129,15 @@ Rasterize and composite the overlay while leaving the raw capture untouched:
 
 ```sh
 rsvg-convert -w 1880 -h 1071 \
-  -o "$demo_tmp_dir/demo-hero-overlay.png" \
-  "$demo_tmp_dir/demo-hero-overlay.svg"
+  -o "$demo_tmp_dir/example-hero-overlay.png" \
+  "$demo_tmp_dir/example-hero-overlay.svg"
 
 ffmpeg -hide_banner -loglevel error -y \
-  -i "$demo_tmp_dir/demo-hero-raw.png" \
-  -i "$demo_tmp_dir/demo-hero-overlay.png" \
+  -i "$demo_tmp_dir/example-hero-raw.png" \
+  -i "$demo_tmp_dir/example-hero-overlay.png" \
   -filter_complex '[0:v][1:v]overlay=0:0:format=auto' \
   -frames:v 1 \
-  "$demo_tmp_dir/annotated-demo-hero.png"
+  "$demo_tmp_dir/annotated-example-hero.png"
 ```
 
 Use the actual screenshot dimensions in the SVG and `rsvg-convert` command.
@@ -167,11 +167,8 @@ possible, and use at least 20 px text for a 1440 px-wide capture.
 
 ### Reuse one template
 
-A fresh Remotion installation is relatively expensive. In one measured local
-run, installing the dependencies took about 73 seconds and occupied roughly
-548 MB, while rendering a 14.6-second 1440×1000 composition took about 30
-seconds. Reuse an installed template rather than scaffolding a project for each
-video.
+A fresh Remotion installation is slow and large. Reuse an installed template.
+Do not make a new project for each video.
 
 The template needs these packages at matching Remotion versions:
 
@@ -235,7 +232,7 @@ const segments: Segment[] = [
     start: 8,
     end: 50,
     number: 1,
-    label: "Example heading at a glance",
+    label: "New summary panel",
     box: { x: 340, y: 215, width: 710, height: 275 },
   },
 ];

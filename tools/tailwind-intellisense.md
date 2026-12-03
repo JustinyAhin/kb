@@ -1,4 +1,4 @@
-# Tailwind IntelliSense diagnostics
+# Tailwind IntelliSense diagnostics in Zed
 
 Zed's Tailwind warnings come from `@tailwindcss/language-server`. They are
 separate from ESLint, `svelte-check`, and the Tailwind build step.
@@ -24,17 +24,17 @@ script, for example:
 }
 ```
 
-The check should scan project-owned Svelte files and exclude generated
-shadcn-svelte primitives such as `src/lib/components/ui/**`.
-
-Run it with:
+The probe below checks one Svelte file for each run. Pass the file as the
+first argument:
 
 ```sh
-bun run lint:tailwind
+bun run lint:tailwind src/lib/components/layout/header.svelte
 ```
 
-Include it in the normal `bun check` and `bun lint` workflow when the project
-needs these diagnostics enforced in CI.
+It waits 12 seconds for the diagnostics, then exits with code 1 when it found
+any. To check all project-owned files, run it for each file. Skip generated
+shadcn-svelte primitives such as `src/lib/components/ui/**`.
+Not tested: a loop over all files in CI.
 
 ## Running the same check outside Zed
 
@@ -53,10 +53,11 @@ bunx @tailwindcss/language-server --stdio
 `bunx` may print package-resolution noise before the LSP stream, so prefer the
 pinned project dependency or Zed's installed binary for automation.
 
-The following probe opens one CSS entrypoint and one Svelte file, then prints
-the diagnostics published by the Tailwind language server. Save it as
-`scripts/lint-tailwind.mjs` and pass a file path as the first argument when
-needed.
+The probe opens one CSS entry file and one Svelte file. Then it prints the
+diagnostics of the Tailwind language server. Save it as
+`scripts/lint-tailwind.mjs`. Change `src/routes/layout.css` to the Tailwind
+CSS entry file of the project. Outside macOS, set `TAILWIND_LS` to the server
+path.
 
 ```js
 import { spawn } from 'node:child_process';
@@ -71,7 +72,11 @@ const server =
 		process.env.HOME,
 		'Library/Application Support/Zed/languages/tailwindcss-language-server/node_modules/.bin/tailwindcss-language-server'
 	);
-const target = path.join(root, process.argv[2] || 'src/lib/components/layout/header.svelte');
+if (!process.argv[2]) {
+	console.error('Usage: node scripts/lint-tailwind.mjs <file.svelte>');
+	process.exit(2);
+}
+const target = path.join(root, process.argv[2]);
 const css = path.join(root, 'src/routes/layout.css');
 const rootUri = pathToFileURL(root).href;
 const targetUri = pathToFileURL(target).href;
@@ -155,6 +160,7 @@ request('initialize', {
 setTimeout(() => {
 	for (const diagnostic of diagnostics) console.log(`${diagnostic.code}: ${diagnostic.message}`);
 	child.kill();
+	process.exitCode = diagnostics.length > 0 ? 1 : 0;
 }, 12000);
 ```
 

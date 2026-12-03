@@ -42,6 +42,21 @@ Expected result: the Worker answers on its `workers.dev` URL.
 - For a staging preview, use `bunx wrangler versions upload --env staging --name <worker> --keep-vars`. A preview uses the D1 database that its version's binding names.
 - When one repository deploys more than one Worker, use `bun --no-env-file run build` and a deploy script that deploys the dependent Worker first.
 
+### Connect with the cf CLI
+
+You can also connect a Worker with the `cf` CLI. Checked on 2026-12-03, on three Workers of one monorepo. An agent in auto mode cannot make this change: a person runs the commands.
+
+1. Get the Worker tag: `cf workers list`. Use the `tag` (or `id`) field, not the name.
+2. Read the config of a Worker that is already connected: `cf builds workers get <tag>`. Copy `git_repository` (`repo_id`, `provider_account_id`, `provider_account_name`) and `build_token_uuid`.
+3. Get the repository ID: `gh api repos/<owner>/<repo> --jq .id`.
+4. Write the body to a file and create the config: `cf builds workers create <tag> --body @<file>.json`.
+5. Check the result: `cf builds workers get <tag>`.
+
+- The body must have `script_tag` and `previews_base_config`, also when previews are off. Without them, the API returns `[12002] Invalid request body`.
+- Monorepo: set the root directory to `/`, give each app its own build and deploy commands, and set watch paths such as `apps/api/*`, `packages/*` and `bun.lock`. A `*` matches any characters, also `/`.
+- When the lockfile needs a newer Bun than the build image has, pin it in the build command: `npm i -g bun@<version> && bun install && bun run build`.
+- Keep D1 migrations out of the deploy command. Apply them as a separate step.
+
 ### A build that prerenders from a CMS
 
 The build reads the production CMS. It needs the endpoint as a variable and the token as a build secret, for example `CMS_GRAPHQL_ENDPOINT` and `CMS_GRAPHQL_AUTH_TOKEN`.

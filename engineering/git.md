@@ -1,4 +1,4 @@
-# Git Workflow
+# Git workflow
 
 ## Commit authorization
 

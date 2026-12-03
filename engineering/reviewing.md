@@ -18,9 +18,9 @@ current repository, not merely whether its new tests pass.
   contradictory or orphaned records, require an atomic transaction, batch, or
   conditional write.
 - Follow identifiers across persistence, domain models, render inputs, and
-  navigation. A model should carry the identifier of the resource it links to;
-  do not substitute a nearby role, report, delivery, or run identifier because
-  it has the same primitive type.
+  navigation. A model should carry the identifier of the resource it links to.
+  Do not use the identifier of a nearby resource only because it has the same
+  primitive type.
 - Test the final observable result, such as the complete URL or persisted record
   set, rather than only checking that a link or row exists.
 - For optional user-controlled values, review the whole lifecycle: create,
@@ -31,11 +31,11 @@ current repository, not merely whether its new tests pass.
 
 - Include positive evidence, gaps, uncertainty, invalid references, duplicate
   mappings, stale state, and partial-failure cases where they matter.
-- No-invention tests should verify relationships between claims and their
-  allowed evidence. A blacklist of a few exact phrases is not a grounding
-  guarantee; paraphrases and unrelated verified evidence must not evade it.
-- Keep candidate-controlled or otherwise sensitive fields explicit. Test that a
-  duplicate field or alternate representation cannot bypass the boundary.
+- For generated claims, test the relation between each claim and its allowed
+  evidence. A blocklist of a few exact phrases is not enough: a paraphrase must
+  not get past it.
+- Keep user-controlled and other sensitive fields explicit. Test that a
+  duplicate field or another representation cannot get past the boundary.
 - Prefer deterministic fixtures with no network or model dependency for quality
   gates, while retaining narrowly scoped integration checks for real adapters.
 

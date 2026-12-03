@@ -47,26 +47,14 @@ authorization at their own boundary.
 
 ## Verification
 
-Run from the app directory, using the names in `package.json`:
+Follow the order in [Engineering workflow](../../engineering/workflow.md#editing-and-verification).
+SvelteKit adds one trap:
 
-```bash
-bun format <changed-files>
-bun lint
-bun check
-bun build
-```
-
-The last command may be omitted when the repository has a narrower documented
-check. If `check` or `build` regenerates adapter-specific types, inspect the
-resulting diff and do not hand-edit generated output.
-
-Run checks in the repository's documented order. Some adapters leave compiled
-JavaScript under a generated directory that a later type check can discover. In
-those projects, run the source/type check before the production build. If the
-check must be repeated afterward, clear only disposable generated build output
-with the repository's supported clean step, regenerate types, and then rerun
-the check. Do not treat diagnostics from compiled adapter output as source
-diagnostics.
+- Some adapters leave compiled JavaScript in a generated folder. A later type
+  check can find it. Run the type check before the production build.
+- To run the check again after a build, regenerate the types first (for
+  example `bun run gen`). Do not treat errors in compiled adapter output as
+  source errors. Do not edit generated output by hand.
 
 ## Documentation
 

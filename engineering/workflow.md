@@ -36,13 +36,29 @@ Use the repository’s package scripts as the source of truth. Most current
 projects use Bun, but do not replace a repository’s declared package manager
 with Bun automatically.
 
+## Code comments
+
+- Add an inline comment only when the code cannot be understood without it.
+  Examples: a non-obvious reason, a trap, or an external constraint.
+- Do not comment what the code already says. Do not repeat names or narrate
+  steps.
+
+## Tests
+
+- Add a unit test only when it is absolutely necessary: critical logic that a
+  higher-level test cannot reach or check well.
+- When the project has end-to-end or integration tests, they usually cover the
+  behavior already. Find them first, and extend them if necessary.
+- Do not add unit tests only to have tests.
+
 ## Git and issue tracking
 
-- Do not commit unless the user explicitly asks for a commit.
-- Follow [Git workflow](git.md) for commit messages: no AI attribution or agent
-  metadata, including `Amp-Thread-ID` and `Co-authored-by` trailers.
-- Where the repository uses tagged commits, prefix messages with a short topic
-  tag such as `[feat]`, `[fix]`, `[ui]`, `[db]`, `[infra]`, or `[chore]`.
-- If the repository uses Beads (`bd`), inspect `bd prime`/the local workflow,
-  create or update issues only when the task calls for it, and do not close an
-  issue merely because the implementation is finished.
+- Follow [Git workflow](git.md) for commit authorization and messages.
+- If the repository uses Beads (`bd`), follow [Beads workflow](beads.md).
+  Create or update issues only when the task calls for it. Do not close an
+  issue only because the implementation is finished.
+
+## Agent runs
+
+For long agent runs with no person present, see
+[Unattended agent runs](../operations/unattended-agent-runs.md).

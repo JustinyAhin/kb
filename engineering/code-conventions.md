@@ -12,9 +12,8 @@ The most repeated convention across the projects is:
 - Separate logical blocks with blank lines.
 - Expand dense statements and object definitions when this makes the code easier to read.
 
-SvelteKit route exports (`load`, `entries`, `prerender`, and similar framework
-hooks) are the intentional exception: use the direct `export const` form the
-framework expects.
+SvelteKit route exports are the exception. See
+[SvelteKit conventions](../stacks/sveltekit/conventions.md#routing-and-server-boundaries).
 
 ```ts
 type SendEmailOptions = {

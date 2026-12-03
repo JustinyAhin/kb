@@ -19,12 +19,9 @@ Cloudflare Workers.
 
 ## Secrets
 
-Keep secrets out of source and version control. Use Wrangler/project tooling to
-configure production secrets; document the variable name and expected purpose
-without printing its value.
-
-Do not read `.env` or `.env.keys` while working. Describe required changes and
-let the user set the values.
+Follow the secrets rules in [Engineering workflow](../../engineering/workflow.md#environment-and-secrets).
+Set production secrets with Wrangler or the project tooling. Write down the
+name and the purpose of each variable, never its value.
 
 ## Related runbooks
 

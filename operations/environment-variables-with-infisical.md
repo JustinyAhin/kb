@@ -1,14 +1,12 @@
 # Environment variables with Infisical
 
-Use this optional workflow to store project and CLI credentials in Infisical.
-Each command fetches its selected values when it starts.
-Package scripts and CLI launchers can keep ordinary commands such as `bun run dev` and `example-cli`.
+Checked: 2026-12-03 against `infisical` CLI 0.43.110 (`--help` only).
 
-This guide describes reusable setup steps.
-Keep exact variable names, release requirements, and commands in the project's maintained configuration and runbook.
-All names, paths, and identifiers below are examples.
-Keep real credentials and private infrastructure details outside this public repository.
-Reviewed against the linked official documentation on 2026-10-14.
+Use this optional workflow to store project and CLI credentials in Infisical.
+Each command fetches its values when it starts.
+Package scripts and CLI launchers keep normal commands such as `bun run dev` and `example-cli`.
+The rules that all loaders share are in [Secret loading: shared rules](secret-loading-rules.md).
+Keep exact variable names and commands in the project's own configuration and runbook.
 
 ## Structure and access
 
@@ -56,15 +54,13 @@ Add it to each required project with read access.
 You can add another project later without creating another identity or client secret.
 See [machine identity scope](https://infisical.com/docs/documentation/platform/identities/machine-identities).
 
-Read access in Infisical does not reduce a retrieved credential's publishing or signing powers.
-An unrestricted agent under the same Unix user can read protected files and injected values.
-Separate Unix users or an isolated credential broker are necessary when those values must remain unavailable to the agent.
+Read access in Infisical does not reduce the powers of a credential that it returns.
+For agents under the same Unix user, see [Agents and Unix users](secret-loading-rules.md#agents-and-unix-users).
 
 ## 1. Install and select the project
 
 Install the CLI from the [official installation guide](https://infisical.com/docs/cli/install).
 Use compatible CLI versions on the Mac, server, and CI.
-Pin production installations to a tested release.
 
 On the Mac:
 
@@ -74,9 +70,10 @@ infisical --version
 infisical login
 ```
 
-Select the correct Cloud region or self-hosted instance during setup.
-Use its documented `--domain` setting for login and secret commands.
-Use HTTPS. Review a repository's configured domain before sending credentials to it.
+Select the Cloud region or self-hosted instance with `--domain` or `INFISICAL_DOMAIN`.
+The CLI default is `https://app.infisical.com/api` (from `infisical --help`).
+The Infisical Agent `address` below uses the host without `/api`. Not tested.
+Check a repository's configured domain before you send credentials to it.
 
 In Infisical:
 
@@ -128,39 +125,9 @@ bun run dev
 ```
 
 Scripts that already read `process.env` can keep that access.
-SvelteKit applications can keep their existing `$env` imports.
-Startup injection does not require a new environment accessor in application code.
-Code that explicitly reads a file needs a separate migration decision.
-
-Only wrapped commands fetch values.
-A direct `vite dev` or another shell command can bypass this workflow.
-Infisical does not add every project's secrets to every shell automatically.
-
-### Avoid competing environment files
-
-Check every tool that starts before and after Infisical.
-Remove obsolete shell exports and secret files only after the new workflow passes verification.
-Keep a private recovery copy until migration is complete.
-
-For Bun package scripts, disable automatic file loading in `bunfig.toml`:
-
-```toml
-env = false
-```
-
-Use `bun --no-env-file` for child Bun commands when necessary.
-Explicit `--env-file` arguments still load files.
-See [Bun environment loading](https://bun.com/docs/runtime/environment-variables#disabling-automatic-env-loading).
-
-For Vite, `envDir: false` disables its environment file loading.
-SvelteKit also has `kit.env.dir`.
-For versions that load files through this setting, select a dedicated directory that contains no secret files.
-Setting Vite's option alone does not establish SvelteKit's behavior.
-Check the installed framework version and run a presence-only test.
-See [Vite `envDir`](https://vite.dev/config/shared-options.html#envdir) and [SvelteKit environment configuration](https://svelte.dev/docs/kit/configuration#env).
-
-Keep public prefixes such as `PUBLIC_` and `VITE_` limited to values intended for browsers.
-Loading a credential from Infisical does not make browser-exposed variables private.
+Code that reads an env file directly needs a separate migration decision.
+Only wrapped commands fetch values, and other tools can load their own env files.
+See [Only wrapped commands get values](secret-loading-rules.md#only-wrapped-commands-get-values) and [Stop competing env files](secret-loading-rules.md#stop-competing-env-files).
 
 ### References and overrides
 
@@ -204,7 +171,7 @@ Include legacy provider bootstrap names during migration.
 Verify that they are absent from the final application environment.
 
 Varlock filters declared names. It is not a general process sandbox.
-Pin its dependency and keep validation rules in the project's schema.
+Use the [Varlock version pins](environment-variables-with-varlock-and-1password.md#version-pins).
 See [Varlock internal values](https://varlock.dev/reference/item-decorators/) and [load and run](https://varlock.dev/reference/cli/load-and-run/).
 
 ## 3. Authenticate the server user
@@ -220,10 +187,9 @@ The server does not need a root personal login.
 5. Create a client secret.
 6. Save the client ID and client secret through a protected private workflow.
 
-The Universal Auth client ID differs from the machine identity ID.
-Do not put the client secret in Git, chat, shell history, or global shell startup files.
-Keep user credential directories at mode `700` and credential files at mode `600`.
-The file owner, root, and accessible backups can read these unencrypted credentials.
+The Universal Auth client ID is not the machine identity ID.
+Keep credential folders at mode `700` and credential files at mode `600`.
+The file owner, root, and backups can read these unencrypted files.
 
 For an initial interactive **Bash** session, use hidden input:
 
@@ -244,11 +210,10 @@ fi
 unset INFISICAL_UNIVERSAL_AUTH_CLIENT_ID INFISICAL_UNIVERSAL_AUTH_CLIENT_SECRET identity_token
 ```
 
-Paste the secret only at the hidden prompt.
-This avoids a literal secret in shell history.
-The native client variables supply login without putting the secret in process arguments.
-They remain available to the login process and privileged local processes.
-The generic `INFISICAL_CLIENT_ID` and `INFISICAL_CLIENT_SECRET` names do not perform this native login automatically.
+Paste the secret only at the hidden prompt. Then it is not in the shell history.
+The native `INFISICAL_UNIVERSAL_AUTH_CLIENT_ID` and `_SECRET` variables let `infisical login` work without the secret in the process arguments.
+Do not use `--client-secret=` on the command line: `ps` shows it.
+The generic `INFISICAL_CLIENT_ID` and `INFISICAL_CLIENT_SECRET` names do not log in automatically.
 
 Machine login outputs an access token. It does not create a persistent user login.
 The exported token applies only to that shell and its child processes.
@@ -324,25 +289,12 @@ Check the service's Unix user, `PATH`, working directory, and bootstrap access.
 The runner's authentication does not automatically configure Docker containers or hosted builds.
 Configure each consuming service's bootstrap access explicitly.
 
-For a containerized Statamic deployment, use the [Dokploy runbook](statamic-infisical-dokploy.md).
+For a Statamic container on Dokploy, use the [Infisical variant](statamic-infisical-dokploy.md).
 
 ## 4. Load shared CLI credentials automatically
 
-Installed tools have no repository package script to perform loading.
-Use a user-owned launcher when their normal command must fetch shared credentials.
-
-1. Keep the real executable at a distinct, stable path.
-2. Put the launcher earlier in `PATH`.
-3. Select the shared-tools project, environment, and folder explicitly.
-4. Authenticate through the runner's bootstrap setup.
-5. Strip bootstrap credentials before starting the real executable.
-6. Pass arguments and exit status through unchanged.
-
-Use `exec` in the final launcher step.
-Avoid calling the launcher itself recursively.
-Pass harmless help or version commands directly only when the tool supports that behavior.
-Check self-update behavior. An installer can overwrite a launcher.
-Use the same `PATH` for interactive commands and the agent runner.
+Follow the [launcher rules](secret-loading-rules.md#cli-launchers).
+In the launcher, read the token sink, select the shared-tools project, environment, and folder, then remove `INFISICAL_TOKEN` before `exec`.
 
 A launcher selects runtime CLI credentials.
 A maintainer build or release script selects its separate maintainer scope.
@@ -384,9 +336,7 @@ A project-scoped connection cannot be reused by another project.
 Use a connection available to the target project.
 See [Infisical Worker sync](https://infisical.com/docs/integrations/secret-syncs/cloudflare-workers) for provider requirements and sync options.
 
-For local Workers, review Wrangler's required secret names and process environment support.
-Existing `.dev.vars` files can affect loading.
-See [Cloudflare local environment variables](https://developers.cloudflare.com/workers/local-development/environment-variables/).
+For local Workers, see [Cloudflare Workers](secret-loading-rules.md#cloudflare-workers) in the shared rules.
 
 ### Workers Builds
 
@@ -426,27 +376,18 @@ Do not upload development values automatically.
 
 ## Verification, changes, and recovery
 
-Run checks through the normal script or launcher as the application user.
-Use presence-only assertions, such as:
+Follow [Checks without output of values](secret-loading-rules.md#checks-without-output-of-values). For example:
 
 ```bash
 infisical run --projectId=replace-with-project-id --env=dev --path=/web --silent -- \
   python3 -c 'import os; assert os.environ.get("EXAMPLE_API_KEY"); print("required value present")'
 ```
 
-For a Varlock or launcher check, also assert that bootstrap variables are absent from the final child environment.
-Check unresolved references without printing values.
-Run a read-only application command and a separate noninteractive runner command.
-Confirm startup fails when a required value is missing.
+Check unresolved references without output of values.
+`--silent` removes information messages only.
 
-Do not print `env`, `printenv`, secret listings, raw exports, or plain secret reads in agent transcripts.
-`--silent` removes informational messages. It does not prevent an application from printing a secret.
-Do not enable shell tracing around credentials.
-
-Changed values apply to the next fetch.
-Restart running applications to load them.
-CLI `--watch` can restart development commands when values change.
-It does not alter an existing process's environment in place.
+Changed values apply to the next fetch. Restart running applications to load them.
+CLI `--watch` restarts development commands when values change.
 
 To rotate Universal Auth credentials:
 

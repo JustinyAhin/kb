@@ -4,8 +4,6 @@ Use this runbook to keep databases and internal services on a Dokploy server
 off the public internet. Each client uses the shortest private path to the
 service. No database needs a public port.
 
-All names, addresses, and identifiers below are examples. Replace them before use.
-
 ## Choose the access path
 
 | Client | Path | Example host and port |
@@ -20,15 +18,13 @@ TLS on most setups and needs a published port.
 
 ## Prerequisites
 
-- A Dokploy API key, read from a password manager. See
-  [Dokploy volume backups](dokploy-volume-backups.md#prerequisites) for the
-  read pattern.
+- The Dokploy API key and the `dokploy_api` function from
+  [Dokploy API access](dokploy-deploy.md#dokploy-api-access).
 - A private path to Dokploy, for example Tailscale.
 - A provider firewall. See [Ubuntu VPS setup](vps-tailscale-setup.md#8-add-a-provider-firewall).
 
 ```bash
-export DOKPLOY_URL="http://runner-1:3000"
-export T="$(op read "op://<vault>/<item>/<field>")"
+DOKPLOY_URL="http://runner-1:3000"
 ```
 
 ## Find the public ports
@@ -42,10 +38,10 @@ ssh admin@runner-1 "sudo ss -tlnpH | awk '{print \$4}' | grep -E '^(0\.0\.0\.0|\
 List the Dokploy databases that publish an external port:
 
 ```bash
-curl -s -H "x-api-key: $T" "$DOKPLOY_URL/api/project.all" \
+dokploy_api "$DOKPLOY_URL/api/project.all" \
   | jq -r '.[] | .name as $p | .environments[] | .postgres[]? | "\($p) \(.postgresId)"' \
   | while read -r project id; do
-      curl -s -H "x-api-key: $T" "$DOKPLOY_URL/api/postgres.one?postgresId=$id" \
+      dokploy_api "$DOKPLOY_URL/api/postgres.one?postgresId=$id" \
         | jq -r --arg p "$project" '"\($p)  \(.appName)  external=\(.externalPort)"'
     done
 ```
@@ -102,11 +98,11 @@ do not show. Check the repositories and the scheduled jobs too.
 Do this only after all clients use a private path.
 
 ```bash
-curl -s -X POST -H "x-api-key: $T" -H "content-type: application/json" \
+dokploy_api -X POST -H "content-type: application/json" \
   "$DOKPLOY_URL/api/postgres.saveExternalPort" \
   -d '{"postgresId": "<postgres-id>", "externalPort": null}'
 
-curl -s -X POST -H "x-api-key: $T" -H "content-type: application/json" \
+dokploy_api -X POST -H "content-type: application/json" \
   "$DOKPLOY_URL/api/postgres.deploy" \
   -d '{"postgresId": "<postgres-id>"}'
 ```

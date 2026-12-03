@@ -1,7 +1,7 @@
 # Deploy an app to Dokploy
 
 Use this runbook to deploy a Compose app or a ready-made image to Dokploy.
-For Statamic with Infisical, also use [Statamic with Infisical on Dokploy](statamic-infisical-dokploy.md).
+For a Statamic CMS, also use [Statamic on Dokploy](statamic-dokploy.md).
 For volumes and private services, see [Dokploy volume backups](dokploy-volume-backups.md) and [Dokploy private services](dokploy-private-services.md).
 
 ## Choose a deploy model
@@ -56,11 +56,42 @@ If you deploy a moving tag such as `:main`, add `pull_policy: always` to the ser
 4. Add named volumes under **Advanced → Volumes**. Without them, each redeploy deletes the data.
 5. Deploy.
 
-## Dokploy API
+## Dokploy API access
 
-- Create a key at **Settings → Profile → API/CLI**. Store it in 1Password.
-- Read the OpenAPI document at `/api/settings.getOpenApiDocument`.
-- Add a Compose domain with `POST /api/domain.create`:
+This is the one procedure for the Dokploy API key. Other kb docs link here.
+
+1. Create a key at **Settings → Profile → API/CLI**.
+2. Store it in 1Password as an API Credential item. See [1Password conventions](1password-conventions.md).
+3. Look at the field labels of the item, not at the values. The field name can be different from `credential`.
+4. Use the item ID in the `op://` reference, not the title.
+
+Send the key to `curl` as a header from stdin.
+Do not `export` it, put it in a shell variable, or put it on the command line. Then it is not in the shell history or in `ps`.
+
+```sh
+dokploy_api() {
+  op read "op://<vault>/<item-id>/credential" | sed 's/^/x-api-key: /' \
+    | curl -fsS -H @- "$@"
+}
+
+DOKPLOY_URL="https://dokploy.example.com"
+dokploy_api "$DOKPLOY_URL/api/compose.one?composeId=<compose-id>" | jq '{name, composeStatus}'
+```
+
+- The function holds the reference, not the key. Each call reads the key again.
+- `-f` makes `curl` fail on an HTTP error. Do not use `curl -s` alone: it hides the error.
+- For a POST with a body that is not secret, add `-X POST -H 'content-type: application/json' -d '<json>'`.
+- For a body that holds a secret, build it with `jq` from the environment of one command. See [Set the Environment](statamic-dokploy.md#4-set-the-environment).
+- Filter each response with `jq`. See [Read logs and API output safely](#read-logs-and-api-output-safely).
+- Read the OpenAPI document at `/api/settings.getOpenApiDocument` for the calls and bodies of your Dokploy version.
+
+The Dokploy CLI 0.30 has commands for most of these calls, for example `dokploy compose save-environment`, `dokploy compose redeploy`, `dokploy postgres save-external-port`, and `dokploy volume-backups list`.
+Not tested: the CLI as a replacement for the `curl` calls.
+`dokploy auth --token <token>` and `--env <value>` take secrets as arguments. Then `ps` and the shell history can show them.
+
+### Add a Compose domain
+
+Use `POST /api/domain.create`:
 
 ```json
 {
@@ -82,14 +113,13 @@ Never print raw logs or raw API responses in an agent session.
 Filter to named fields with `jq`, or to matching words with `grep -o`:
 
 ```sh
-curl -fsS -H "x-api-key: $DOKPLOY_API_KEY" "https://dokploy.example.com/api/compose.one?composeId=<compose-id>" \
-  | jq '{name, composeStatus}'
+dokploy_api "$DOKPLOY_URL/api/compose.one?composeId=<compose-id>" | jq '{name, composeStatus}'
 docker service logs dokploy --since 10m 2>&1 | grep -o 'Deployment [a-z]*'
 ```
 
 ## Upgrade Dokploy
 
-This method worked from v0.29.12 to vX.Y.Z.
+This method worked for an upgrade across two minor versions.
 The dashboard was down for about 1 minute. No app container restarted.
 In update mode, the script only pulls the image and runs `docker service update --image`. The new container runs the database migrations at start.
 

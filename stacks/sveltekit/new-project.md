@@ -92,15 +92,10 @@ On SvelteKit 2, type `App.Platform` in `src/app.d.ts` with `env: Env` and `ctx: 
 
 ## 4. Stop automatic `.env` loading
 
-Load environment values only on purpose.
-Then local secrets do not go into the browser bundle or into a different tool.
+Apply the Bun and Vite settings in [Stop competing env files](../../operations/secret-loading-rules.md#stop-competing-env-files).
+Run the Bun check in that guide before you continue.
 
-- In `bunfig.toml`, put `env = false` at the top level, not under `[run]`. Bun then does not load `.env` into each script. Under `[run]`, Bun 1.3 still loads `.env`.
-- In `vite.config.ts`, set `envDir: false`. Vite then does not read `.env` files.
-- Run scripts that need `.env` with an explicit flag, for example `bun --env-file=.env scripts/x.ts`.
-
-To check the Bun setting, put `CHECK_ENV=loaded` in `.env`. Then run `bun -e 'console.log(process.env.CHECK_ENV)'`.
-Expected result: `undefined`.
+If a script needs a specific file, pass it explicitly with `bun --env-file=.env scripts/x.ts`.
 
 ## 5. Declare environment variables in `src/env.ts` (SvelteKit 3)
 

@@ -1,37 +1,28 @@
 # Codex subagents and model routing
 
-Checked: 2026-12-03 against Codex CLI 0.173.0. The model IDs change often. Use the IDs that the Codex model picker shows.
-
-This runbook describes a practical Codex setup for routing work to specialized
-subagents with different models and reasoning levels.
+Choose a role for each task. Keep model IDs in the agent configuration.
+Use the model picker to check which IDs are available for your account.
 
 ## Recommended layout
 
-Keep the main Codex thread focused on requirements, decisions, and the final
-result. Delegate bounded work to specialized agents:
+Keep the main thread responsible for requirements, decisions and the final result.
+Give each agent a specific task and an expected result.
 
-| Agent | Model | Reasoning | Use for |
-| --- | --- | --- | --- |
-| `<project>_architect` | `gpt-5.6-sol` (Sol) | `high` | Architecture, migrations, ambiguous planning, difficult tradeoffs |
-| `scout` | `gpt-5.6-luna` | `low` or `medium` | File and symbol lookup, simple searches, shallow summaries |
-| `explorer` | `gpt-5.6-terra` | `low` or `medium` | Codebase mapping, large-file review, documentation research |
-| `implementer` | `gpt-5.6-terra` | `medium` | Normal feature work and focused fixes |
-| `<project>_reviewer` | `gpt-5.6-sol` (Sol) | `high` | Security, correctness, regression, and final review |
+| Agent | Task | Reasoning |
+| --- | --- | --- |
+| `<project>_architect` | Plan migrations and resolve design tradeoffs | High |
+| `scout` | Find files, symbols and direct references | Low or medium |
+| `explorer` | Trace execution paths across files | Medium |
+| `implementer` | Make a bounded change and run checks | Medium |
+| `<project>_reviewer` | Check correctness, security and regression risks | High |
 
-Use `gpt-5.6-luna` for cheap, repetitive, or high-volume scouting when it is
-available in the Codex client. Escalate to Terra when exploration requires
-tracing real execution paths or synthesizing behavior across files. Luna is
-not the default for risky edits.
-
-OpenAI's current Codex guidance says to start with `gpt-5.6-sol` for demanding
-agents and use `gpt-5.6-terra` for faster, lighter subagent work. Higher
-reasoning levels improve difficult work but increase latency and token usage.
-
-Use the exact model identifiers exposed by the Codex model picker. In
-ChatGPT-authenticated Codex sessions, `gpt-5.6-sol` is the supported Sol
-identifier; do not assume the API alias `gpt-5.6` works for delegated agents.
+Use a fast model for simple searches. Move to an explorer when a search
+requires tracing behavior. Reserve more reasoning time for difficult decisions.
 
 ## Example custom agents
+
+These examples were checked on 2026-12-03 with Codex CLI 0.173.0.
+Replace the example model IDs with available IDs before use.
 
 Project-scoped agents belong in `.codex/agents/` and can be committed to Git.
 
@@ -94,16 +85,9 @@ most relevant checks, and report the files changed and validation performed.
 
 ## Delegation rules
 
-Put routing guidance in the repository's `AGENTS.md` or in a project skill:
-
-```md
-For architecture, migrations, and ambiguous planning, delegate to `<project>_architect`.
-For simple file/symbol lookup and shallow summaries, delegate to `scout`.
-For execution-path tracing and deeper API research, delegate to `explorer`.
-For bounded implementation after the plan is clear, delegate to `implementer`.
-Use `<project>_reviewer` for security-sensitive, cross-cutting, or final validation work.
-Keep the main thread responsible for requirements, decisions, and synthesis.
-```
+Put project routing rules in `AGENTS.md` or a project skill.
+Use the [role table](#recommended-layout) to decide when to delegate.
+Ask for short findings with file paths and evidence.
 
 Codex can delegate when asked directly or when applicable `AGENTS.md` or skill
 instructions request it. If a subagent's `model` and
@@ -156,14 +140,6 @@ Do not commit personal or sensitive state:
 
 Review project Codex files like development tooling. They affect how an agent
 reads the repository, runs commands, edits files, and delegates work.
-
-## Practical defaults
-
-- Use the models and reasoning levels in the [recommended layout](#recommended-layout).
-- Lower Terra to `low` for straightforward work where speed matters.
-- Prefer a plan before changes that touch several files.
-- Keep the main thread clean by returning summaries rather than raw exploration
-  output from subagents.
 
 ## References
 

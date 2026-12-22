@@ -45,7 +45,7 @@ This guide owns the project scripts and the variable access in the app.
 - `--path .env.schema` stops Varlock from finding other env files in the project.
 - Keep the existing script names and arguments after `--`.
 - Wrap a standalone script only when it needs the values. It can keep `process.env` lookups.
-- Turn off the [competing env files](../../operations/secret-loading-rules.md#stop-competing-env-files): Bun `env = false` at the top level of `bunfig.toml`, and Vite `envDir: false`.
+- Apply the [shared rules for competing env files](../../operations/secret-loading-rules.md#stop-competing-env-files) for Bun and Vite.
 
 Do not change each import to `varlock/env` only to load secrets.
 The [Varlock SvelteKit integration](https://varlock.dev/integrations/sveltekit/) is necessary only for its type and code checks.

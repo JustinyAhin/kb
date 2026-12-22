@@ -52,7 +52,7 @@ Use the `no-comments` skill for a requested comment review or cleanup.
 ## Git and issue tracking
 
 - Follow [Git workflow](git.md) for commit authorization and messages.
-- If the repository uses Beads (`bd`), follow [Beads workflow](beads.md).
+- Follow the [project tracker instructions](issue-tracking.md).
   Create or update issues only when the task calls for it. Do not close an
   issue only because the implementation is finished.
 

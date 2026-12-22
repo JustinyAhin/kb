@@ -14,7 +14,7 @@ A `Checked: YYYY-MM-DD against <versions>` line under a title gives the date of 
 - [Documentation ownership](engineering/documentation.md): where a fact goes and how to write it.
 - [Git workflow](engineering/git.md): commit authorization and messages.
 - [Beads workflow](engineering/beads.md): daily `bd` commands and first setup.
-- [Issue tracking](engineering/issue-tracking.md): links to the Beads docs.
+- [Issue tracking](engineering/issue-tracking.md): select the project tracker and find Beads guides.
 
 ## Stacks
 
